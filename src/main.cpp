@@ -2,33 +2,31 @@
 #include <esp_display_panel.hpp>
 
 #include <lvgl.h>
-#include "lvgl_v8_port.h"
-#include <demos/lv_demos.h>
+#include "core/lvgl_v8_port.h"
+#include "app/ui/ui.h"
+#include "services/wifi/wifi_utils.h"
 
 using namespace esp_panel::drivers;
 using namespace esp_panel::board;
 
-/**
- * To use the built-in examples and demos of LVGL uncomment the includes below respectively.
- */
- // #include <demos/lv_demos.h>
- // #include <examples/lv_examples.h>
+static bool wifi_was_connected = false;
 
 void setup()
 {
-    String title = "LVGL porting example";
-
     Serial.begin(115200);
+
+    bool auto_connect = wifi_utils_load_saved();
+    if(auto_connect) {
+        Serial.printf("Saved Wi-Fi config found for \"%s\", connecting...\n", wifi_utils_get_ssid());
+    }
 
     Serial.println("Initializing board");
     Board *board = new Board();
     board->init();
 
-    #if LVGL_PORT_AVOID_TEARING_MODE
     auto lcd = board->getLCD();
     // When avoid tearing function is enabled, the frame buffer number should be set in the board driver
     lcd->configFrameBufferNumber(LVGL_PORT_DISP_BUFFER_NUM);
-#if ESP_PANEL_DRIVERS_BUS_ENABLE_RGB && CONFIG_IDF_TARGET_ESP32S3
     auto lcd_bus = lcd->getBus();
     /**
      * As the anti-tearing feature typically consumes more PSRAM bandwidth, for the ESP32-S3, we need to utilize the
@@ -38,8 +36,6 @@ void setup()
     if (lcd_bus->getBasicAttributes().type == ESP_PANEL_BUS_TYPE_RGB) {
         static_cast<BusRGB *>(lcd_bus)->configRGB_BounceBufferSize(lcd->getFrameWidth() * 10);
     }
-#endif
-#endif
     assert(board->begin());
 
     Serial.println("Initializing LVGL");
@@ -68,21 +64,18 @@ void setup()
     lv_obj_set_style_text_font(label_3, &lv_font_montserrat_16, 0);
     lv_obj_align_to(label_3, label_2, LV_ALIGN_OUT_BOTTOM_MID, 0, 10);
 
-    /**
-     * Try an example. Don't forget to uncomment header.
-     * See all the examples online: https://docs.lvgl.io/master/examples.html
-     * source codes: https://github.com/lvgl/lvgl/tree/e7f88efa5853128bf871dde335c0ca8da9eb7731/examples
-     */
-    //  lv_example_btn_1();
+    /* Launch the application UI */
+    app_ui_init();
 
-    /**
-     * Or try out a demo.
-     * Don't forget to uncomment header and enable the demos in `lv_conf.h`. E.g. `LV_USE_DEMO_WIDGETS`
-     */
-    lv_demo_widgets();
-    // lv_demo_benchmark();
-    // lv_demo_music();
-    // lv_demo_stress();
+    /* Dark mode: black background + white text */
+    lv_obj_set_style_bg_color(lv_scr_act(), lv_color_black(), 0);
+    lv_obj_set_style_text_color(lv_scr_act(), lv_color_white(), 0);
+
+    if(auto_connect) {
+        char status_txt[96];
+        snprintf(status_txt, sizeof(status_txt), "Connecting to %s...", wifi_utils_get_ssid());
+        app_ui_set_status_desc(status_txt);
+    }
 
     /* Release the mutex */
     lvgl_port_unlock();
@@ -90,6 +83,29 @@ void setup()
 
 void loop()
 {
-    Serial.println("IDLE loop");
-    delay(1000);
+    bool connected = wifi_utils_is_connected();
+
+    if(connected && !wifi_was_connected) {
+        wifi_utils_save_credentials();
+
+        char status_txt[64];
+        snprintf(status_txt, sizeof(status_txt), "This is %s at %s",
+                 wifi_utils_get_ip(), wifi_utils_get_ssid());
+        Serial.printf("WiFi connected: %s (%s)\n", wifi_utils_get_ssid(), wifi_utils_get_ip());
+
+        lvgl_port_lock(-1);
+        app_ui_set_connected(true);
+        app_ui_set_status_desc(status_txt);
+        lvgl_port_unlock();
+    }
+    else if(!connected && wifi_was_connected) {
+        Serial.println("WiFi disconnected");
+
+        lvgl_port_lock(-1);
+        app_ui_set_connected(false);
+        lvgl_port_unlock();
+    }
+
+    wifi_was_connected = connected;
+    delay(100);
 }
