@@ -14,6 +14,17 @@ using namespace esp_panel::board;
  // #include <demos/lv_demos.h>
  // #include <examples/lv_examples.h>
 
+static void btn_event_handler(lv_event_t * e) {
+    lv_event_code_t code = lv_event_get_code(e);
+    lv_obj_t * btn = lv_event_get_target(e);
+    if(code == LV_EVENT_CLICKED) {
+        static uint32_t cnt = 0;
+        cnt++;
+        lv_obj_t * label = lv_obj_get_child(btn, 0);
+        lv_label_set_text_fmt(label, "%d", cnt);
+    }
+}
+
 void setup()
 {
     String title = "LVGL porting example";
@@ -49,40 +60,27 @@ void setup()
     /* Lock the mutex due to the LVGL APIs are not thread-safe */
     lvgl_port_lock(-1);
 
-    /**
-     * Create the simple labels
-     */
-    lv_obj_t *label_1 = lv_label_create(lv_scr_act());
-    lv_label_set_text(label_1, "Hello World!");
-    lv_obj_set_style_text_font(label_1, &lv_font_montserrat_30, 0);
-    lv_obj_align(label_1, LV_ALIGN_CENTER, 0, -20);
-    lv_obj_t *label_2 = lv_label_create(lv_scr_act());
-    lv_label_set_text_fmt(
-        label_2, "ESP32_Display_Panel (%d.%d.%d)",
-        ESP_PANEL_VERSION_MAJOR, ESP_PANEL_VERSION_MINOR, ESP_PANEL_VERSION_PATCH
-    );
-    lv_obj_set_style_text_font(label_2, &lv_font_montserrat_16, 0);
-    lv_obj_align_to(label_2, label_1, LV_ALIGN_OUT_BOTTOM_MID, 0, 10);
-    lv_obj_t *label_3 = lv_label_create(lv_scr_act());
-    lv_label_set_text_fmt(label_3, "LVGL (%d.%d.%d)", LVGL_VERSION_MAJOR, LVGL_VERSION_MINOR, LVGL_VERSION_PATCH);
-    lv_obj_set_style_text_font(label_3, &lv_font_montserrat_16, 0);
-    lv_obj_align_to(label_3, label_2, LV_ALIGN_OUT_BOTTOM_MID, 0, 10);
+    // Set background color to black
+    lv_obj_set_style_bg_color(lv_scr_act(), lv_color_black(), 0);
 
-    /**
-     * Try an example. Don't forget to uncomment header.
-     * See all the examples online: https://docs.lvgl.io/master/examples.html
-     * source codes: https://github.com/lvgl/lvgl/tree/e7f88efa5853128bf871dde335c0ca8da9eb7731/examples
-     */
-    //  lv_example_btn_1();
+    // Create Hello World label
+    lv_obj_t *label = lv_label_create(lv_scr_act());
+    lv_label_set_text(label, "Hello World");
+    lv_obj_set_style_text_font(label, &lv_font_montserrat_30, 0);
+    lv_obj_set_style_text_color(label, lv_color_white(), 0);
+    lv_obj_align(label, LV_ALIGN_TOP_MID, 0, 20);
 
-    /**
-     * Or try out a demo.
-     * Don't forget to uncomment header and enable the demos in `lv_conf.h`. E.g. `LV_USE_DEMO_WIDGETS`
-     */
-    lv_demo_widgets();
-    // lv_demo_benchmark();
-    // lv_demo_music();
-    // lv_demo_stress();
+    // Create Button
+    lv_obj_t * btn = lv_btn_create(lv_scr_act());
+    lv_obj_add_event_cb(btn, btn_event_handler, LV_EVENT_ALL, NULL);
+    lv_obj_align(btn, LV_ALIGN_CENTER, 0, 0);
+    lv_obj_set_size(btn, 120, 80);
+
+    // Create Label on Button
+    lv_obj_t * btn_label = lv_label_create(btn);
+    lv_label_set_text(btn_label, "0");
+    lv_obj_center(btn_label);
+    lv_obj_set_style_text_font(btn_label, &lv_font_montserrat_30, 0);
 
     /* Release the mutex */
     lvgl_port_unlock();
